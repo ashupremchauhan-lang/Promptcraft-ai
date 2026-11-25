@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 
 const techniques = [
  {id:"zero",name:"Zero-Shot",label:"No examples",icon:"✦",desc:"Give a clear instruction with no examples. Best for familiar, direct tasks."},
@@ -15,6 +15,31 @@ const examples = [
  "Write a professional email requesting an internship opportunity in data analytics.",
  "Compare solar and wind energy in a table for a college assignment."
 ];
+
+function inlineMarkdown(text) {
+ const parts=text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+ return parts.map((part,index)=>{
+  if(part.startsWith("**")&&part.endsWith("**"))return <strong key={index}>{part.slice(2,-2)}</strong>;
+  if(part.startsWith("*")&&part.endsWith("*"))return <em key={index}>{part.slice(1,-1)}</em>;
+  return part;
+ });
+}
+function MarkdownContent({content}) {
+ const lines=String(content||"").replace(/\r/g,"").split("\n");
+ return <div className="markdown-content">{lines.map((line,index)=>{
+  const value=line.trim();
+  if(!value)return <div className="md-spacer" key={index}/>;
+  if(/^###\s+/.test(value))return <h3 key={index}>{inlineMarkdown(value.replace(/^###\s+/,""))}</h3>;
+  if(/^##\s+/.test(value))return <h2 key={index}>{inlineMarkdown(value.replace(/^##\s+/,""))}</h2>;
+  if(/^#\s+/.test(value))return <h1 key={index}>{inlineMarkdown(value.replace(/^#\s+/,""))}</h1>;
+  if(/^[-*]\s+/.test(value))return <ul key={index}><li>{inlineMarkdown(value.replace(/^[-*]\s+/,""))}</li></ul>;
+  if(/^\d+[.)]\s+/.test(value))return <ol key={index}><li>{inlineMarkdown(value.replace(/^\d+[.)]\s+/,""))}</li></ol>;
+  if(/^>\s?/.test(value))return <blockquote key={index}>{inlineMarkdown(value.replace(/^>\s?/,""))}</blockquote>;
+  if(/^---+$/.test(value))return <hr key={index}/>;
+  return <p key={index}>{inlineMarkdown(value)}</p>;
+ })}</div>;
+}
+
 export default function Home() {
  const [technique,setTechnique] = useState("context");
  const [prompt,setPrompt] = useState("");
@@ -23,6 +48,10 @@ export default function Home() {
  const [busy,setBusy] = useState("");
  const [error,setError] = useState("");
  const [notice,setNotice] = useState("");
+ const [dark,setDark] = useState(false);
+ const [editOptimized,setEditOptimized] = useState(false);
+ useEffect(()=>{if(localStorage.getItem("promptcraft-theme")==="dark")setDark(true);},[]);
+ useEffect(()=>{localStorage.setItem("promptcraft-theme",dark?"dark":"light");},[dark]);
  const selected = useMemo(()=>techniques.find(x=>x.id===technique),[technique]);
  async function request(path, payload, kind) {
   setBusy(kind); setError(""); setNotice("");
@@ -30,14 +59,14 @@ export default function Home() {
    const response = await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
    const data = await response.json();
    if(!response.ok) throw new Error(data.error || "Request failed. Please try again.");
-   if(kind==="optimize"){setOptimized(data.optimizedPrompt || "");setAnswer("");setNotice("Prompt improved using "+(data.model || "Gemini")+".");}
+   if(kind==="optimize"){setOptimized(data.optimizedPrompt || "");setEditOptimized(false);setAnswer("");setNotice("Prompt improved using "+(data.model || "Gemini")+".");}
    else {setAnswer(data.response || "");setNotice("Response generated using "+(data.model || "Gemini")+".");}
   } catch(e) { setError(e.message || "Something went wrong. Please try again."); }
   finally {setBusy("");}
  }
  async function copy(value){try{await navigator.clipboard.writeText(value);setNotice("Copied to clipboard.");}catch{setError("Clipboard access was blocked by your browser.");}}
  return <main className={dark?"app-shell dark":"app-shell"}>
-  <header className="topbar"><a className="brand" href="#"><span className="brand-mark">✳</span> promptcraft<span className="brand-ai">AI</span></a><nav><a href="#lab">Prompt Lab</a><a href="#techniques">Techniques</a><a href="#how">How it works</a></nav><span className="top-pill"><i/> Gemini powered</span></header>
+  <header className="topbar"><a className="brand" href="#"><span className="brand-mark">✳</span> promptcraft<span className="brand-ai">AI</span></a><nav><a href="#lab">Prompt Lab</a><a href="#techniques">Techniques</a><a href="#how">How it works</a></nav><div className="header-tools"><button className="theme-toggle" onClick={()=>setDark(v=>!v)}>{dark?"☀ Light mode":"☾ Dark mode"}</button><span className="top-pill"><i/> Gemini powered</span></div></header>
   <section className="hero">
    <div className="hero-copy"><div className="eyebrow"><span/> INTERACTIVE LEARNING LAB</div><h1>Better prompts.<br/><em>Better possibilities.</em></h1><p>Learn the art of prompt engineering by experimenting. Choose a technique, refine your prompt, and see how thoughtful instructions shape AI responses.</p><div className="hero-actions"><a className="primary-link" href="#lab">Start experimenting <span>↗</span></a><a className="text-link" href="#techniques">Explore techniques ↓</a></div><div className="hero-proof"><span className="avatars">✦ ◉ ◎</span><span>6 practical techniques</span><b>·</b><span>Live AI playground</span></div></div>
    <div className="hero-art"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="floating-card card-top"><small>YOUR IDEA</small><strong>What if we...</strong></div><div className="spark-core">✳</div><div className="floating-card card-bottom"><small>BETTER OUTPUT</small><strong>Clarity meets creativity.</strong><span className="mini-bars"><i/><i/><i/><i/><i/></span></div><span className="art-dot dot-a"/><span className="art-dot dot-b"/></div>
@@ -51,8 +80,8 @@ export default function Home() {
     <div className="examples-row"><span>TRY AN EXAMPLE</span>{examples.map((e,i)=><button key={i} onClick={()=>setPrompt(e)}>0{i+1}</button>)}</div>
     <div className="action-row"><span>{prompt.length.toLocaleString()} / 12,000 characters</span><button className="button-primary" disabled={!prompt.trim()||!!busy} onClick={()=>request("/api/optimize",{prompt,technique},"optimize")}>{busy==="optimize"?"Improving prompt…":"✦  Optimize prompt"}</button></div>
     {error&&<div className="alert error"><b>Something went wrong</b><span>{error}</span></div>}{notice&&<div className="alert success">{notice}</div>}
-    {optimized&&<div className="result-card"><div className="result-head"><div><span className="step-tag">02 / OPTIMIZED PROMPT</span><h4>Your improved prompt</h4></div><button className="copy-button" onClick={()=>copy(optimized)}>Copy ↗</button></div><textarea className="optimized-text" value={optimized} onChange={e=>setOptimized(e.target.value)}/><div className="generate-row"><span>Review or edit the prompt before generating.</span><button className="button-dark" disabled={!!busy||!optimized.trim()} onClick={()=>request("/api/generate",{prompt:optimized},"generate")}>{busy==="generate"?"Generating…":"Generate AI response →"}</button></div></div>}
-    {answer&&<div className="answer-card"><div className="result-head"><div><span className="step-tag">03 / MODEL OUTPUT</span><h4>AI response</h4></div><button className="copy-button" onClick={()=>copy(answer)}>Copy ↗</button></div><div className="answer-text">{answer}</div></div>}
+    {optimized&&<div className="result-card"><div className="result-head"><div><span className="step-tag">02 / OPTIMIZED PROMPT</span><h4>Your improved prompt</h4></div><div className="result-tools"><button className="copy-button" onClick={()=>copy(optimized)}>Copy ↗</button><button className="copy-button" onClick={()=>setEditOptimized(v=>!v)}>{editOptimized?"Preview":"Edit prompt"}</button></div></div>{editOptimized?<textarea className="optimized-text" value={optimized} onChange={e=>setOptimized(e.target.value)}/>:<div className="formatted-output"><MarkdownContent content={optimized}/></div>}<div className="generate-row"><span>Review or edit the prompt before generating.</span><button className="button-dark" disabled={!!busy||!optimized.trim()} onClick={()=>request("/api/generate",{prompt:optimized},"generate")}>{busy==="generate"?"Generating…":"Generate AI response →"}</button></div></div>}
+    {answer&&<div className="answer-card"><div className="result-head"><div><span className="step-tag">03 / MODEL OUTPUT</span><h4>AI response</h4></div><button className="copy-button" onClick={()=>copy(answer)}>Copy ↗</button></div><div className="answer-text"><MarkdownContent content={answer}/></div></div>}
    </div></div>
   </section>
   <section className="how-section" id="how"><div className="eyebrow">A SIMPLE WORKFLOW</div><h2>From rough idea to refined result.</h2><div className="how-grid"><div><span>01</span><h3>Choose a technique</h3><p>Select the prompting approach that best fits your task.</p></div><div><span>02</span><h3>Write your prompt</h3><p>Describe what you want the AI to accomplish.</p></div><div><span>03</span><h3>Optimize & generate</h3><p>Improve the instructions, then generate and review the response.</p></div></div></section>
