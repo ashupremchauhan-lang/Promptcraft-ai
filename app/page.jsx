@@ -36,7 +36,7 @@ export default function Home() {
   finally {setBusy("");}
  }
  async function copy(value){try{await navigator.clipboard.writeText(value);setNotice("Copied to clipboard.");}catch{setError("Clipboard access was blocked by your browser.");}}
- return <main>
+ return <main className={dark?"app-shell dark":"app-shell"}>
   <header className="topbar"><a className="brand" href="#"><span className="brand-mark">✳</span> promptcraft<span className="brand-ai">AI</span></a><nav><a href="#lab">Prompt Lab</a><a href="#techniques">Techniques</a><a href="#how">How it works</a></nav><span className="top-pill"><i/> Gemini powered</span></header>
   <section className="hero">
    <div className="hero-copy"><div className="eyebrow"><span/> INTERACTIVE LEARNING LAB</div><h1>Better prompts.<br/><em>Better possibilities.</em></h1><p>Learn the art of prompt engineering by experimenting. Choose a technique, refine your prompt, and see how thoughtful instructions shape AI responses.</p><div className="hero-actions"><a className="primary-link" href="#lab">Start experimenting <span>↗</span></a><a className="text-link" href="#techniques">Explore techniques ↓</a></div><div className="hero-proof"><span className="avatars">✦ ◉ ◎</span><span>6 practical techniques</span><b>·</b><span>Live AI playground</span></div></div>
